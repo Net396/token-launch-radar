@@ -21,25 +21,45 @@ body {
   background: linear-gradient(135deg, #0d1520 0%, #12332a 78%, #17573d 100%);
   border-bottom: 1px solid var(--line);
 }
-.masthead-in { max-width: 1180px; margin: 0 auto; padding: 34px 22px 26px; }
-.kicker { color: var(--accent); letter-spacing: 0.22em; font-size: 12px; font-weight: 700; margin: 0 0 8px; }
-h1 { font-size: 30px; line-height: 1.2; margin: 0 0 10px; font-weight: 700; }
-.sub { color: var(--dim); margin: 0; max-width: 76ch; }
-main { max-width: 1180px; margin: 0 auto; padding: 22px; }
-.stats { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+.masthead-in { max-width: 1180px; margin: 0 auto; padding: 18px 22px 13px; }
+.kicker { color: var(--accent); letter-spacing: 0.22em; font-size: 12px; font-weight: 700; margin: 0 0 6px; }
+h1 { font-size: 25px; line-height: 1.2; margin: 0 0 6px; font-weight: 700; }
+.sub { color: var(--dim); margin: 0; max-width: 96ch; font-size: 14px; }
+main { max-width: 1180px; margin: 0 auto; padding: 13px 22px 22px; }
+.stats { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 11px; }
 .stat {
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
-  padding: 10px 16px; min-width: 138px;
+  padding: 7px 14px; min-width: 128px;
 }
-.stat b { display: block; font-size: 22px; color: #fff; }
+.stat b { display: inline; font-size: 20px; color: #fff; margin-right: 7px; }
 .stat span { color: var(--dim); font-size: 12.5px; }
-.method {
-  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
-  padding: 16px 20px; margin-bottom: 20px;
+.funnel-wrap { margin-bottom: 12px; }
+.funnel-wrap h2 { margin: 0 0 8px; font-size: 17px; }
+.funnel { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.layer {
+  background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--accent);
+  border-radius: var(--radius); padding: 10px 13px; position: relative;
 }
-.method h2 { margin: 0 0 8px; font-size: 17px; }
-.method p { margin: 6px 0; color: var(--text); }
-.method .dim { color: var(--dim); }
+.layer:not(:last-child)::after {
+  content: "›"; position: absolute; right: -11px; top: 42%; color: var(--accent);
+  font-size: 22px; font-weight: 700; z-index: 1;
+}
+.layer-n { color: var(--accent); letter-spacing: 0.18em; font-size: 10.5px; font-weight: 700; margin: 0 0 3px; }
+.layer h3 { margin: 0 0 4px; font-size: 15px; color: #fff; }
+.layer-big { margin: 0 0 5px; font-size: 19px; font-weight: 700; color: var(--accent); }
+.layer p:last-child { margin: 0; color: var(--dim); font-size: 12px; line-height: 1.4; }
+.score-line { margin: 10px 2px 0; color: var(--text); font-size: 13px; }
+.degrade {
+  margin: 10px 0 0; background: #241d0d; border: 1px solid #6b5716; border-left: 3px solid var(--accent2);
+  border-radius: 0 8px 8px 0; padding: 8px 14px; color: var(--text); font-size: 13px;
+}
+.degrade b { color: var(--accent2); }
+.audit { margin: 22px 0 6px; }
+.audit h2 { font-size: 18px; margin: 0 0 6px; }
+.audit-row { grid-template-columns: 190px 1fr 44px; }
+.audit-table { margin-top: 12px; }
+.audit-table td { color: var(--dim); font-size: 13.5px; }
+.mult { display: block; color: var(--dim); font-size: 11.5px; font-weight: 400; }
 .controls {
   display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px;
 }
@@ -84,12 +104,15 @@ tbody tr.sel { background: #1d3a2f; }
 .steps { margin: 8px 0 0; padding-left: 20px; }
 .steps li { margin: 5px 0; }
 .live-note { color: var(--dim); }
-.funnel { color: var(--dim); font-size: 14px; }
-.funnel li { margin: 3px 0; }
 .foot { max-width: 1180px; margin: 0 auto; padding: 8px 22px 34px; color: var(--dim); font-size: 13px; }
 .empty { padding: 26px; text-align: center; color: var(--dim); }
+@media (max-width: 900px) {
+  .funnel { grid-template-columns: repeat(2, 1fr); }
+  .layer:not(:last-child)::after { display: none; }
+}
 @media (max-width: 760px) {
   h1 { font-size: 23px; }
+  .funnel { grid-template-columns: 1fr; }
   .comp { grid-template-columns: 120px 1fr 40px; }
   th.hide-m, td.hide-m { display: none; }
 }

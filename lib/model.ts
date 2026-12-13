@@ -675,6 +675,11 @@ export interface RadarData {
   early_size: number;
   live_size: number;
   excluded_size: number;
+  universe_size: number;
+  live_total: number;
+  candidate_size: number;
+  survivor_size: number;
+  exclusion_counts: { reason: string; count: number }[];
   rows: BoardRow[];
   live: LiveRow[];
   exclusions: Exclusion[];
@@ -748,9 +753,39 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
     early_size: board.filter((r) => !r.on_watchlist).length,
     live_size: live.length,
     excluded_size: excluded.length,
+    universe_size: snapshot.protocols.length,
+    live_total: snapshot.protocols.filter(hasToken).length,
+    candidate_size: survivors.length + excluded.length,
+    survivor_size: survivors.length,
+    exclusion_counts: Object.entries(
+      excluded.reduce<Record<string, number>>((acc, e) => {
+        const key = e.reason.split(':')[0]!;
+        acc[key] = (acc[key] ?? 0) + 1;
+        return acc;
+      }, {}),
+    )
+      .map(([reason, count]) => ({ reason, count }))
+      .sort((a, b) => b.count - a.count || (a.reason < b.reason ? -1 : 1)),
     rows: board,
     live,
-    exclusions: excluded.slice(0, 60),
+    // Audit samples: the first removal of every rule first, then the log in order, so the
+    // dashboard's audit shows each rule at work rather than whichever slugs sort first.
+    exclusions: (() => {
+      const seen = new Set<string>();
+      const picked: Exclusion[] = [];
+      for (const e of excluded) {
+        const key = e.reason.split(':')[0]!;
+        if (!seen.has(key)) {
+          seen.add(key);
+          picked.push(e);
+        }
+      }
+      for (const e of excluded) {
+        if (picked.length >= 60) break;
+        if (!picked.includes(e)) picked.push(e);
+      }
+      return picked;
+    })(),
   };
   return { board, radar };
 }

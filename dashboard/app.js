@@ -8,8 +8,8 @@
   var app = document.getElementById('app');
   var sub = document.getElementById('subline');
   sub.textContent =
-    'Snapshot ' + D.as_of + ' · ' + D.source + ' · model ' + D.model_version +
-    '. Every protocol on the house watchlist is ranked; the funnel below it adds early finds and removes the products of tokens that already trade.';
+    'Snapshot ' + D.as_of + ' · ' + String(D.source).split(' http')[0] + ' · model ' + D.model_version +
+    '. Every house-watchlist protocol is ranked; the funnel adds early finds and removes the products of tokens that already trade.';
 
   var state = { tab: 'board', q: '', category: 'all', chain: 'all', sort: 'implied', watchOnly: false, selected: D.rows.length ? D.rows[0].slug : null };
 
@@ -99,7 +99,8 @@
         (r.on_watchlist ? '<span class="badge">watchlist</span>' : '') + '</td>' +
         '<td class="hide-m">' + esc(r.category || '—') + '</td><td class="num">' + usd(r.tvl_usd) + '</td>' +
         '<td class="num hide-m">' + pct(r.change_7d) + '</td><td class="num hide-m">' + age(r.age_days) + '</td>' +
-        '<td>' + bar(r.score) + ' ' + r.score.toFixed(2) + '</td><td class="num"><b>' + usd(r.implied_value_usd) + '</b></td></tr>'
+        '<td>' + bar(r.score) + ' ' + r.score.toFixed(2) + '</td><td class="num"><b>' + usd(r.implied_value_usd) + '</b>' +
+        '<span class="mult">' + (r.tvl_usd > 0 ? (r.implied_value_usd / r.tvl_usd).toFixed(2) + '× TVL' : '') + '</span></td></tr>'
       );
     }).join('');
     return (
@@ -115,8 +116,8 @@
       '</select>' +
       '<label><input type="checkbox" id="wo"' + (state.watchOnly ? ' checked' : '') + '> Watchlist only</label>' +
       '<span class="live-note">' + rows.length + ' of ' + D.board_size + ' rows shown · click a row for its detail and farm plan</span></div>' +
-      detailHtml(sel) +
-      '<table><thead>' + head + '</thead><tbody>' + (body || '<tr><td colspan="8" class="empty">No protocol matches the filter.</td></tr>') + '</tbody></table>'
+      '<table><thead>' + head + '</thead><tbody>' + (body || '<tr><td colspan="8" class="empty">No protocol matches the filter.</td></tr>') + '</tbody></table>' +
+      detailHtml(sel) + auditHtml()
     );
   }
 
@@ -134,13 +135,58 @@
     );
   }
 
-  function methodHtml() {
+  // The four funnel layers, with the run's own counts: every number below is computed from the
+  // snapshot by the same code that built the board, so the picture cannot drift from the ranking.
+  function funnelHtml() {
+    var counts = {};
+    (D.exclusion_counts || []).forEach(function (c) { counts[c.reason] = c.count; });
+    var family = (counts['product-line'] || 0) + (counts['family-of-token'] || 0) + (counts['family-member'] || 0) + (counts['child-protocol'] || 0);
+    var derivative = D.excluded_size - family;
+    function layer(n, title, big, text) {
+      return '<div class="layer"><p class="layer-n">LAYER ' + n + '</p><h3>' + title + '</h3>' +
+        '<p class="layer-big">' + big + '</p><p>' + text + '</p></div>';
+    }
     return (
-      '<section class="method"><h2>How the ranking works</h2>' +
-      '<p><b>Evidence first.</b> A protocol counts as already trading only when its record carries a token (a market cap, a CoinGecko id or a symbol). Everything else is a candidate.</p>' +
-      '<p><b>The funnel.</b> Before ranking, ' + D.excluded_size + ' records are removed with a logged reason: versioned pools of other protocols, wrapped/staked/bridged products and wrapper categories, children DefiLlama assigns a parent, product lines a name gives away (a curator desk, a perps arm, a stablecoin ticker in the name), brand families of tokens that already trade, and centralised exchanges.</p>' +
-      '<p><b>The score.</b> Each survivor is scored against the whole pool with percentile ranks, so the snapshot\u2019s heavy tails cannot buy the top: scale &amp; momentum (weight ' + D.weights.a + '), category strength — size inside its own category blended with how normal a token is there (' + D.weights.b + '), and the launch window, an inverted U over age blended with multi-chain spread (' + D.weights.d + '). The three combine as a weighted geometric mean, so a hopeless group cannot be bought back. Implied value is TVL times a multiple that rises with the score, from 0.04× to about 0.54×.</p>' +
-      '<p class="dim">Stated in the open: the snapshot carries no fees, revenue or user figures, so no part of the score pretends to them; the categories that would use them are scored on size and propensity instead. The watchlist is the floor, never the ceiling: ' + D.early_size + ' of the board\u2019s ' + D.board_size + ' rows sit below its $' + (D.floor_usd / 1e6) + 'M line.</p></section>'
+      '<section class="funnel-wrap"><h2>How ' + D.universe_size + ' protocols become a board of ' + D.board_size + '</h2>' +
+      '<div class="funnel">' +
+      layer(1, 'Token evidence split', D.live_total + ' set aside',
+        'A record carrying a market cap, CoinGecko id or symbol already trades: it leaves the board and becomes the contrast tab. ' + (D.watchlist_size + D.candidate_size) + ' tokenless records remain.') +
+      layer(2, 'Family &amp; product lines', family + ' removed',
+        'Children with a recorded parent, brand families of tokens that already trade, and product lines a name gives away (a curator desk, a perps arm, a stablecoin ticker): the launch belongs to the brand, not the product.') +
+      layer(3, 'Derivatives &amp; versions', derivative + ' removed',
+        'Wrapped / staked / bridged products and wrapper categories, versioned pools of other protocols, exchange products and centralised exchanges: their asset is someone else\u2019s token.') +
+      layer(4, 'Exclusion audit', D.excluded_size + ' logged',
+        'Every removal keeps its slug and reason (audit below). ' + D.survivor_size + ' survivors join the ' + D.watchlist_size + ' watchlist protocols — coverage is a hard gate, so watchlist rows are never filtered — and the ' + D.board_size + ' are ranked together.') +
+      '</div>' +
+      '<p class="score-line"><b>The score:</b> percentile ranks over the whole pool, so heavy tails cannot buy the top — scale &amp; momentum (' + D.weights.a + '), category strength: size inside its category blended with how normal a token is there (' + D.weights.b + '), launch window: an inverted U over age plus multi-chain spread (' + D.weights.d + ') — combined as a weighted geometric mean, so a hopeless group cannot be bought back. Implied value = TVL × a multiple rising with the score, 0.04× to about 0.54×. ' + D.early_size + ' of the ' + D.board_size + ' rows are early finds below the watchlist\u2019s $' + (D.floor_usd / 1e6) + 'M floor: the watchlist is the floor, never the ceiling.</p>' +
+      '<p class="degrade"><b>Honest degradation:</b> this snapshot has no fees, revenue, user, domain or Twitter fields. Nothing here invents them: the fee/user signals are dropped and their weight redistributed to the three groups above, category strength uses size and token propensity instead of fees, and domain/Twitter family clustering stays off until a feed carries those fields (the parent-protocol layer already runs whenever the field is present).</p></section>'
+    );
+  }
+
+  function auditHtml() {
+    var counts = D.exclusion_counts || [];
+    var max = counts.length ? counts[0].count : 1;
+    var bars = counts.map(function (c) {
+      return '<div class="comp audit-row"><span>' + esc(c.reason) + '</span>' +
+        '<span class="bar"><i style="width:' + Math.round((c.count / max) * 100) + '%"></i></span>' +
+        '<span>' + c.count + '</span></div>';
+    }).join('');
+    // One sample per reason first, so the audit shows every rule at work, not one rule twelve times.
+    var seen = {};
+    var samples = [];
+    (D.exclusions || []).forEach(function (e) {
+      var key = e.reason.split(':')[0];
+      if (!seen[key]) { seen[key] = true; samples.push(e); }
+    });
+    (D.exclusions || []).forEach(function (e) { if (samples.length < 10 && samples.indexOf(e) < 0) samples.push(e); });
+    var rows = samples.slice(0, 10).map(function (e) {
+      return '<tr><td><span class="name">' + esc(e.slug) + '</span></td><td>' + esc(e.reason) + '</td></tr>';
+    }).join('');
+    return (
+      '<section class="audit" id="audit"><h2>Exclusion audit — ' + D.excluded_size + ' removals, every one with a reason</h2>' +
+      '<p class="live-note">Counts by rule for this snapshot, then sample entries from the log. A removal is a claim a reader can check: the slug, the rule, and why it fired.</p>' +
+      bars +
+      '<table class="audit-table"><thead><tr><th>Removed slug</th><th>Reason logged</th></tr></thead><tbody>' + rows + '</tbody></table></section>'
     );
   }
 
@@ -153,7 +199,7 @@
       '<div class="stat"><b>' + D.early_size + '</b><span>early finds below the floor</span></div>' +
       '<div class="stat"><b>' + D.excluded_size + '</b><span>removed by the funnel</span></div>' +
       '<div class="stat"><b>' + D.live_size + '</b><span>already trading, set aside</span></div></div>' +
-      methodHtml() +
+      funnelHtml() +
       '<div class="tabs"><button id="tab-board" class="' + (state.tab === 'board' ? 'on' : '') + '">Launch board</button>' +
       '<button id="tab-live" class="' + (state.tab === 'live' ? 'on' : '') + '">Already trading</button></div>' +
       (state.tab === 'board' ? boardHtml() : liveHtml());
